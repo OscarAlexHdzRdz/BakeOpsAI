@@ -1,3 +1,38 @@
+# Nombre: Oscar Alejandro Hernández Rodríguez
+# Matrícula: 07304488
+
+# Proyecto Final - BakeOps AI
+
+# Fecha: XX-XX-2026
+
+################################################################################
+## Aplicación Web Streamlit
+################################################################################
+##;
+
+# Este módulo implementa la interfaz web de BakeOps AI.
+#
+# La aplicación permite:
+#
+# - Realizar consultas al chatbot NLP.
+# - Analizar imágenes mediante visión por computadora.
+# - Utilizar el agente inteligente.
+#
+# Arquitectura:
+#
+# Usuario
+#    │
+#    ▼
+# Streamlit
+#    │
+#    ▼
+# Flask API
+#    │
+#    ▼
+# Agente Inteligente
+#
+# La interfaz se comunica con la API REST mediante solicitudes HTTP.
+
 
 import streamlit as st
 import requests
