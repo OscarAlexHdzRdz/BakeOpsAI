@@ -37,21 +37,16 @@ from visual import m_Visual
 ################################################################################
 ##;
 
-# Este módulo implementa la API REST requerida para la integración
-# de la aplicación web con los componentes de inteligencia artificial.
+# Este módulo implementa la API REST requerida para
+# la integración de la aplicación web con los
+# componentes de inteligencia artificial.
 #
 # La API permite:
 #
 # - Consultar el estado del sistema.
 # - Enviar consultas textuales.
-# - Analizar imágenes con TensorFlow Lite.
-#
-# En esta etapa se encuentran habilitados:
-#
-# - Chatbot NLP.
-# - Clasificador visual.
-#
-# El agente multimodal continuará desactivado temporalmente.
+# - Analizar imágenes.
+# - Ejecutar el agente inteligente.
 #
 # Arquitectura:
 #
@@ -60,12 +55,17 @@ from visual import m_Visual
 #    ▼
 # Flask API
 #    │
-#    ├─────────────┐
-#    ▼             ▼
-# Chatbot NLP   Clasificador visual
-#                  │
-#                  ▼
-#        modelo_visual.tflite
+#    ├──────────────────────┐
+#    │                      │
+#    ▼                      ▼
+# Chatbot NLP          Clasificador Visual
+#    │                      │
+#    ▼                      ▼
+# Modelo NLP        modelo_visual.tflite
+#    │                      │
+#    └──────────┬───────────┘
+#               ▼
+#       Agente Inteligente
 #
 # Cada endpoint devuelve resultados en formato JSON.
 
@@ -75,16 +75,12 @@ from visual import m_Visual
 ################################################################################
 ##;
 
-# Se obtiene la carpeta donde se encuentra flask_api.py.
-
 BASE_DIR = Path(
 
     __file__
 
 ).resolve().parent
 
-
-# Ruta del modelo de intenciones.
 
 RUTA_MODELO_INTENCIONES = (
 
@@ -97,8 +93,6 @@ RUTA_MODELO_INTENCIONES = (
 )
 
 
-# Ruta del vectorizador TF-IDF.
-
 RUTA_VECTORIZADOR = (
 
     BASE_DIR
@@ -109,8 +103,6 @@ RUTA_VECTORIZADOR = (
 
 )
 
-
-# Ruta del modelo visual TensorFlow Lite.
 
 RUTA_MODELO_VISUAL = (
 
@@ -137,9 +129,6 @@ ObjetoBase = (
 )
 
 
-# Se obtiene el diccionario con la información
-# utilizada por BakeOps AI.
-
 BaseConocimientos = (
 
     ObjetoBase.a3_ObtenerBase()
@@ -148,9 +137,6 @@ BaseConocimientos = (
 
 
 # Se crea el analizador de consultas.
-#
-# La lista de entrenamiento se envía vacía porque
-# el modelo ya fue entrenado previamente en Colab.
 
 Analizador = (
 
@@ -165,7 +151,7 @@ Analizador = (
 )
 
 
-# Se carga el modelo clasificador de intenciones.
+# Se carga el modelo de intenciones.
 
 Analizador.Modelo = (
 
@@ -231,11 +217,11 @@ Historial = (
 ################################################################################
 ##;
 
-# Se crea el módulo visual.
+# El objeto se crea durante el inicio.
 #
-# El archivo modelo_visual.tflite no se carga todavía.
-# visual.py lo cargará únicamente cuando se analice
-# la primera imagen.
+# El archivo modelo_visual.tflite se carga
+# únicamente cuando sea necesario realizar
+# una clasificación.
 
 ModuloVisual = (
 
@@ -265,9 +251,6 @@ app = Flask(
 
 )
 
-
-# Se establece un límite máximo de 10 MB
-# para las imágenes recibidas.
 
 app.config[
 
@@ -353,8 +336,6 @@ def a0_GuardarImagenTemporal(
 ):
 
 
-    # Se limpia el nombre del archivo.
-
     NombreSeguro = secure_filename(
 
         Archivo.filename
@@ -371,8 +352,6 @@ def a0_GuardarImagenTemporal(
         )
 
 
-    # Se valida la extensión.
-
     if not a0_ExtensionPermitida(
 
         NombreSeguro
@@ -387,16 +366,12 @@ def a0_GuardarImagenTemporal(
         )
 
 
-    # Se obtiene la extensión del archivo.
-
     Sufijo = Path(
 
         NombreSeguro
 
     ).suffix.lower()
 
-
-    # Se crea un archivo temporal en Render.
 
     ArchivoTemporal = tempfile.NamedTemporaryFile(
 
@@ -413,8 +388,6 @@ def a0_GuardarImagenTemporal(
     ArchivoTemporal.close()
 
 
-    # Se guarda la imagen recibida.
-
     Archivo.save(
 
         RutaTemporal
@@ -426,12 +399,80 @@ def a0_GuardarImagenTemporal(
 
 
 ################################################################################
-## ENDPOINT PRINCIPAL
+## FUNCIÓN PARA PROCESAR TEXTO
 ################################################################################
 ##;
 
-# Este endpoint muestra información básica
-# sobre el estado actual de la API.
+def a0_ProcesarTexto(
+
+    Consulta
+
+):
+
+
+    ConsultaProcesada = (
+
+        Consulta
+
+        .lower()
+
+        .strip()
+
+        .split()
+
+    )
+
+
+    Intencion = (
+
+        Analizador.a8_AnalizarConsulta(
+
+            ConsultaProcesada
+
+        )
+
+    )
+
+
+    Entidades = (
+
+        Identificador.a1_IdentificarEntidades(
+
+            ConsultaProcesada
+
+        )
+
+    )
+
+
+    RespuestaGenerada = (
+
+        Generador.a1_GenerarRespuesta(
+
+            Intencion,
+
+            Entidades
+
+        )
+
+    )
+
+
+    return (
+
+        Intencion,
+
+        Entidades,
+
+        RespuestaGenerada
+
+    )
+
+
+################################################################################
+## ENDPOINT PRINCIPAL
+################################################################################
+##;
 
 @app.route(
             "/",
@@ -447,7 +488,8 @@ def a0_Inicio():
 
             "status": "ok",
 
-            "sistema": "BakeOps AI",
+            "sistema":
+            "BakeOps AI",
 
             "mensaje":
             "API REST en funcionamiento.",
@@ -459,7 +501,7 @@ def a0_Inicio():
             "disponible",
 
             "agente_multimodal":
-            "temporalmente desactivado"
+            "disponible"
 
         }
 
@@ -470,9 +512,6 @@ def a0_Inicio():
 ## ENDPOINT DE MONITOREO
 ################################################################################
 ##;
-
-# Este endpoint permite verificar si el sistema
-# se encuentra disponible.
 
 @app.route(
             "/health",
@@ -486,14 +525,19 @@ def a1_Health():
 
         {
 
-            "status": "ok",
+            "status":
+            "ok",
 
-            "sistema": "BakeOps AI",
+            "sistema":
+            "BakeOps AI",
 
             "chatbot_nlp":
             "disponible",
 
             "vision":
+            "disponible",
+
+            "agente_multimodal":
             "disponible"
 
         }
@@ -505,14 +549,6 @@ def a1_Health():
 ## ENDPOINT CHATBOT NLP
 ################################################################################
 ##;
-
-# Recibe una consulta textual.
-#
-# Después utiliza:
-#
-# - El clasificador de intenciones.
-# - El identificador de entidades.
-# - El generador de respuestas.
 
 @app.route(
             "/chat",
@@ -541,8 +577,6 @@ def a2_Chat():
         )
 
 
-        # Se valida que la consulta sea texto.
-
         if not isinstance(
 
             Consulta,
@@ -556,7 +590,8 @@ def a2_Chat():
 
                 {
 
-                    "status": "error",
+                    "status":
+                    "error",
 
                     "mensaje":
                     "El campo 'consulta' debe contener texto."
@@ -566,12 +601,8 @@ def a2_Chat():
             ), 400
 
 
-        # Se eliminan espacios al inicio y al final.
-
         Consulta = Consulta.strip()
 
-
-        # Se valida que la consulta no esté vacía.
 
         if not Consulta:
 
@@ -580,7 +611,8 @@ def a2_Chat():
 
                 {
 
-                    "status": "error",
+                    "status":
+                    "error",
 
                     "mensaje":
                     "Escribe una consulta antes de continuar."
@@ -590,80 +622,43 @@ def a2_Chat():
             ), 400
 
 
-        # Procesamiento textual básico.
+        (
 
-        ConsultaProcesada = (
+            Intencion,
+
+            Entidades,
+
+            RespuestaGenerada
+
+        ) = a0_ProcesarTexto(
 
             Consulta
 
-            .lower()
-
-            .split()
-
         )
 
-
-        # Se identifica la intención.
-
-        Intencion = (
-
-            Analizador.a8_AnalizarConsulta(
-
-                ConsultaProcesada
-
-            )
-
-        )
-
-
-        # Se identifican las entidades.
-
-        Entidades = (
-
-            Identificador.a1_IdentificarEntidades(
-
-                ConsultaProcesada
-
-            )
-
-        )
-
-
-        # Se genera la respuesta.
-
-        RespuestaGenerada = (
-
-            Generador.a1_GenerarRespuesta(
-
-                Intencion,
-
-                Entidades
-
-            )
-
-        )
-
-
-        # Se construye el resultado final.
 
         Resultado = {
 
-            "status": "ok",
+            "status":
+            "ok",
 
-            "tipo": "texto",
+            "tipo":
+            "texto",
 
-            "consulta": Consulta,
+            "consulta":
+            Consulta,
 
-            "intencion": Intencion,
+            "intencion":
+            Intencion,
 
-            "entidades": Entidades,
+            "entidades":
+            Entidades,
 
-            "respuesta": RespuestaGenerada
+            "respuesta":
+            RespuestaGenerada
 
         }
 
-
-        # Se almacena la consulta en el historial.
 
         Historial.a1_GuardarHistorial(
 
@@ -699,7 +694,8 @@ def a2_Chat():
 
             {
 
-                "status": "error",
+                "status":
+                "error",
 
                 "tipo_error":
                 type(Error).__name__,
@@ -717,11 +713,6 @@ def a2_Chat():
 ################################################################################
 ##;
 
-# Recibe una imagen mediante multipart/form-data.
-#
-# La imagen se guarda temporalmente y se analiza
-# utilizando modelo_visual.tflite.
-
 @app.route(
             "/vision",
             methods = ["POST"]
@@ -736,9 +727,6 @@ def a3_Vision():
     try:
 
 
-        # Se comprueba que la petición incluya
-        # un archivo llamado "imagen".
-
         if "imagen" not in request.files:
 
 
@@ -746,7 +734,8 @@ def a3_Vision():
 
                 {
 
-                    "status": "error",
+                    "status":
+                    "error",
 
                     "mensaje":
                     "No se recibió una imagen."
@@ -763,9 +752,6 @@ def a3_Vision():
         ]
 
 
-        # Se valida que el usuario haya
-        # seleccionado un archivo.
-
         if not Archivo.filename:
 
 
@@ -773,7 +759,8 @@ def a3_Vision():
 
                 {
 
-                    "status": "error",
+                    "status":
+                    "error",
 
                     "mensaje":
                     "No se seleccionó una imagen."
@@ -782,8 +769,6 @@ def a3_Vision():
 
             ), 400
 
-
-        # Se guarda la imagen temporalmente.
 
         RutaTemporal = (
 
@@ -795,8 +780,6 @@ def a3_Vision():
 
         )
 
-
-        # Se clasifica la imagen.
 
         ResultadoVisual = (
 
@@ -811,8 +794,6 @@ def a3_Vision():
         )
 
 
-        # Se obtiene la clase detectada.
-
         ClaseDetectada = (
 
             ResultadoVisual.get(
@@ -823,8 +804,6 @@ def a3_Vision():
 
         )
 
-
-        # Se obtiene el nivel de confianza.
 
         Confianza = (
 
@@ -839,9 +818,6 @@ def a3_Vision():
         )
 
 
-        # Se genera una respuesta comprensible
-        # para el usuario.
-
         RespuestaGenerada = (
 
             f"El producto fue clasificado como "
@@ -855,13 +831,13 @@ def a3_Vision():
         )
 
 
-        # Se construye el resultado final.
-
         Resultado = {
 
-            "status": "ok",
+            "status":
+            "ok",
 
-            "tipo": "visual",
+            "tipo":
+            "visual",
 
             "archivo":
             Archivo.filename,
@@ -887,9 +863,6 @@ def a3_Vision():
         }
 
 
-        # Se almacena la clasificación
-        # en el historial.
-
         Historial.a1_GuardarHistorial(
 
             Consulta = None,
@@ -914,26 +887,6 @@ def a3_Vision():
         ), 200
 
 
-    except ValueError as Error:
-
-
-        return jsonify(
-
-            {
-
-                "status": "error",
-
-                "tipo_error":
-                type(Error).__name__,
-
-                "mensaje":
-                str(Error)
-
-            }
-
-        ), 400
-
-
     except Exception as Error:
 
 
@@ -948,7 +901,8 @@ def a3_Vision():
 
             {
 
-                "status": "error",
+                "status":
+                "error",
 
                 "tipo_error":
                 type(Error).__name__,
@@ -963,9 +917,6 @@ def a3_Vision():
 
     finally:
 
-
-        # Se elimina la imagen temporal después
-        # de realizar la clasificación.
 
         if (
 
@@ -994,11 +945,14 @@ def a3_Vision():
 ################################################################################
 ##;
 
-# El agente multimodal se encuentra desactivado
-# temporalmente.
+# El agente acepta:
 #
-# El chatbot textual está disponible mediante /chat.
-# El clasificador visual está disponible mediante /vision.
+# - Solo texto.
+# - Solo imagen.
+# - Texto e imagen.
+#
+# El texto se recibe mediante request.form.
+# La imagen se recibe mediante request.files.
 
 @app.route(
             "/agent",
@@ -1008,19 +962,425 @@ def a3_Vision():
 def a4_Agente():
 
 
-    return jsonify(
+    RutaTemporal = None
 
-        {
 
-            "status": "no_disponible",
+    try:
 
-            "mensaje":
-            "El agente multimodal está temporalmente "
-            "desactivado. Utiliza /chat o /vision."
+
+        ########################################################################
+        ## Recepción de datos
+        ########################################################################
+        ##;
+
+        Consulta = request.form.get(
+
+            "consulta",
+
+            ""
+
+        )
+
+
+        Consulta = Consulta.strip()
+
+
+        Archivo = request.files.get(
+
+            "imagen"
+
+        )
+
+
+        TieneImagen = (
+
+            Archivo is not None
+
+            and
+
+            bool(
+
+                Archivo.filename
+
+            )
+
+        )
+
+
+        ########################################################################
+        ## Validación
+        ########################################################################
+        ##;
+
+        if (
+
+            not Consulta
+
+            and
+
+            not TieneImagen
+
+        ):
+
+
+            return jsonify(
+
+                {
+
+                    "status":
+                    "error",
+
+                    "mensaje":
+                    "Debes introducir una consulta, "
+                    "una imagen o ambas."
+
+                }
+
+            ), 400
+
+
+        ########################################################################
+        ## Variables NLP
+        ########################################################################
+        ##;
+
+        Intencion = None
+
+        Entidades = {}
+
+        RespuestaTexto = None
+
+
+        ########################################################################
+        ## Procesamiento NLP
+        ########################################################################
+        ##;
+
+        if Consulta:
+
+
+            (
+
+                Intencion,
+
+                Entidades,
+
+                RespuestaTexto
+
+            ) = a0_ProcesarTexto(
+
+                Consulta
+
+            )
+
+
+        ########################################################################
+        ## Procesamiento visual
+        ########################################################################
+        ##;
+
+        ResultadoVisual = None
+
+
+        if TieneImagen:
+
+
+            RutaTemporal = (
+
+                a0_GuardarImagenTemporal(
+
+                    Archivo
+
+                )
+
+            )
+
+
+            ResultadoVisual = (
+
+                ModuloVisual
+
+                .a8_ClasificarImagenConDetalles(
+
+                    RutaTemporal
+
+                )
+
+            )
+
+
+        ########################################################################
+        ## Generación de respuesta
+        ########################################################################
+        ##;
+
+        if (
+
+            Consulta
+
+            and
+
+            ResultadoVisual is not None
+
+        ):
+
+
+            ClaseDetectada = (
+
+                ResultadoVisual.get(
+
+                    "clase"
+
+                )
+
+            )
+
+
+            Confianza = (
+
+                ResultadoVisual.get(
+
+                    "confianza",
+
+                    0.0
+
+                )
+
+            )
+
+
+            RespuestaFinal = (
+
+                f"{RespuestaTexto} "
+
+                f"El análisis visual clasificó "
+
+                f"el producto como "
+
+                f"{ClaseDetectada} "
+
+                f"con una confianza de "
+
+                f"{Confianza * 100:.2f}%."
+
+            )
+
+
+            TipoSolicitud = (
+
+                "texto_imagen"
+
+            )
+
+
+        elif Consulta:
+
+
+            RespuestaFinal = (
+
+                RespuestaTexto
+
+            )
+
+
+            TipoSolicitud = (
+
+                "texto"
+
+            )
+
+
+        else:
+
+
+            ClaseDetectada = (
+
+                ResultadoVisual.get(
+
+                    "clase"
+
+                )
+
+            )
+
+
+            Confianza = (
+
+                ResultadoVisual.get(
+
+                    "confianza",
+
+                    0.0
+
+                )
+
+            )
+
+
+            RespuestaFinal = (
+
+                f"El producto fue clasificado como "
+
+                f"{ClaseDetectada} "
+
+                f"con una confianza de "
+
+                f"{Confianza * 100:.2f}%."
+
+            )
+
+
+            TipoSolicitud = (
+
+                "imagen"
+
+            )
+
+
+        ########################################################################
+        ## Resultado final
+        ########################################################################
+        ##;
+
+        Resultado = {
+
+            "status":
+            "ok",
+
+            "tipo":
+            TipoSolicitud,
+
+            "consulta":
+            Consulta if Consulta else None,
+
+            "intencion":
+            Intencion,
+
+            "entidades":
+            Entidades,
+
+            "resultado_visual":
+            ResultadoVisual,
+
+            "respuesta":
+            RespuestaFinal
 
         }
 
-    ), 503
+
+        ########################################################################
+        ## Historial
+        ########################################################################
+        ##;
+
+        Historial.a1_GuardarHistorial(
+
+            Consulta = (
+
+                Consulta
+
+                if Consulta
+
+                else None
+
+            ),
+
+            Intencion = Intencion,
+
+            Entidades = Entidades,
+
+            Respuesta = RespuestaFinal,
+
+            Imagen = (
+
+                Archivo.filename
+
+                if TieneImagen
+
+                else None
+
+            ),
+
+            ResultadoVisual = (
+
+                ResultadoVisual.get(
+
+                    "clase"
+
+                )
+
+                if ResultadoVisual is not None
+
+                else None
+
+            )
+
+        )
+
+
+        ########################################################################
+        ## Respuesta HTTP
+        ########################################################################
+        ##;
+
+        return jsonify(
+
+            Resultado
+
+        ), 200
+
+
+    except Exception as Error:
+
+
+        app.logger.exception(
+
+            "Error al procesar el endpoint /agent."
+
+        )
+
+
+        return jsonify(
+
+            {
+
+                "status":
+                "error",
+
+                "tipo_error":
+                type(Error).__name__,
+
+                "mensaje":
+                str(Error)
+
+            }
+
+        ), 500
+
+
+    finally:
+
+
+        if (
+
+            RutaTemporal
+
+            and
+
+            os.path.exists(
+
+                RutaTemporal
+
+            )
+
+        ):
+
+
+            os.remove(
+
+                RutaTemporal
+
+            )
 
 
 ################################################################################
@@ -1045,7 +1405,8 @@ def a5_ArchivoDemasiadoGrande(
 
         {
 
-            "status": "error",
+            "status":
+            "error",
 
             "mensaje":
             "La imagen supera el límite permitido de 10 MB."
@@ -1059,15 +1420,6 @@ def a5_ArchivoDemasiadoGrande(
 ## INICIO DEL SERVIDOR
 ################################################################################
 ##;
-
-# Esta sección permite ejecutar la API localmente.
-#
-# En Render se utiliza Gunicorn mediante el comando:
-#
-# gunicorn --bind 0.0.0.0:$PORT
-#          --workers 1
-#          --timeout 120
-#          flask_api:app
 
 if __name__ == "__main__":
 
