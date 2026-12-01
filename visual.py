@@ -1,21 +1,63 @@
+
 # Nombre: Oscar Alejandro Hernández Rodríguez
 # Matrícula: 07304488
 
-# Avance de proyecto 2 - BakeOps AI
+# Proyecto Final - BakeOps AI
 
-# Fecha: 11-11-2026
+# Fecha: XX-XX-2026
 
-#
-# IMPORTS
+
+################################################################################
+## IMPORTS
+################################################################################
+##;
+
+import os
 import numpy as np
-import tensorflow as tf
 
-from sklearn.metrics import accuracy_score
-from sklearn.metrics import classification_report
-from sklearn.metrics import confusion_matrix
+from PIL import Image
 
-from tensorflow.keras.applications import ResNet50
-from tensorflow.keras.applications.resnet50 import preprocess_input
+
+################################################################################
+## IMPORTACIÓN DEL INTÉRPRETE TENSORFLOW LITE
+################################################################################
+##;
+
+# Primero se intenta utilizar LiteRT.
+#
+# LiteRT permite ejecutar el modelo .tflite
+# sin instalar TensorFlow completo.
+#
+# Si LiteRT no está disponible, se utiliza
+# TensorFlow Lite como respaldo para Colab.
+
+try:
+
+    from ai_edge_litert.interpreter import Interpreter
+
+    RUNTIME_VISUAL = "LiteRT"
+
+
+except ImportError:
+
+    try:
+
+        import tensorflow as tf
+
+        Interpreter = tf.lite.Interpreter
+
+        RUNTIME_VISUAL = "TensorFlow Lite"
+
+
+    except ImportError as Error:
+
+        raise ImportError(
+
+            "No se encontró un intérprete compatible "
+            "con TensorFlow Lite. Instala ai-edge-litert."
+
+        ) from Error
+
 
 ################################################################################
 ## Módulo visual
@@ -24,266 +66,602 @@ from tensorflow.keras.applications.resnet50 import preprocess_input
 
 # Este módulo es responsable de clasificar imágenes
 # relacionadas con el control de calidad de productos
-# panaderos utilizando ResNet50.
+# panaderos.
+#
+# El modelo fue entrenado originalmente utilizando
+# ResNet50 y posteriormente convertido al formato
+# TensorFlow Lite.
+#
+# La inferencia utiliza:
+#
+# - modelo_visual.tflite
+# - LiteRT
+# - Pillow
+# - NumPy
+#
+# Este módulo no requiere cargar TensorFlow completo
+# cuando se ejecuta en Render.
+
 
 class m_Visual:
 
-  def __init__(self,RutaDataset):
 
-    # Ruta donde se encuentran las imágenes organizadas
-    # por categorías.
-    self.RutaDataset = RutaDataset
+    def __init__(
 
-  def a1_CargarDataset(self):
+        self,
 
-    # Se cargan las imágenes desde las carpetas
-    # definidas para cada categoría.
-    Dataset = tf.keras.utils.image_dataset_from_directory(
+        RutaDataset = None,
 
-                                                        self.RutaDataset,
-                                                        validation_split = 0.20,
-                                                        subset = "both",
-                                                        seed = 42,
-                                                        image_size = (224,224),
-                                                        batch_size = 32
-                                                        )
+        RutaModelo = "modelo_visual.tflite"
 
-    # Se almacena el conjunto de entrenamiento.
-    self.TrainDataset = Dataset[0]
+    ):
 
-    # Se almacena el conjunto de prueba.
-    self.TestDataset = Dataset[1]
 
-    # Se guardan los nombres de las categorías.
-    self.Clases = self.TrainDataset.class_names
+        # Ruta opcional del dataset.
+        #
+        # Se conserva este atributo para mantener
+        # compatibilidad con el diseño original.
 
-  def a2_PrepararImagenes(self):
+        self.RutaDataset = RutaDataset
 
-    # Se preparan las imágenes de entrenamiento para
-    # que puedan ser utilizadas por ResNet50.
-    self.TrainDataset = self.TrainDataset.map(
-                                              lambda x,y:
-                                              (
-                                                preprocess_input(x),
-                                                y
-                                              )
-                                             )
 
-    # Se preparan las imágenes de prueba utilizando
-    # el mismo procedimiento.
-    self.TestDataset = self.TestDataset.map(
-                                            lambda x,y:
-                                            (
-                                              preprocess_input(x),
-                                              y
-                                            )
-                                           )
+        # Ruta del modelo TensorFlow Lite.
 
-  def a3_CrearModelo(self):
+        self.RutaModelo = RutaModelo
 
-    # Se carga el modelo ResNet50 previamente
-    # entrenado con ImageNet.
-    BaseModel = ResNet50(
-      weights = "imagenet",
-      include_top = False,
-      input_shape = (224,224,3)
-    )
 
-    # Se congelan las capas previamente entrenadas.
-    BaseModel.trainable = False
+        # Orden exacto utilizado durante
+        # el entrenamiento del modelo.
 
-    # Capa de entrada del modelo.
-    Entradas = tf.keras.Input(
+        self.Clases = [
 
-      shape = (224,224,3)
+            "Deforme",
 
-    )
+            "Normal",
 
-    # Las imágenes se envían a ResNet50.
-    x = BaseModel(
-      Entradas,
-      training = False
-    )
+            "Sobrehorneado",
 
-    # Reduce la salida generada por ResNet50.
-    x = tf.keras.layers.GlobalAveragePooling2D()(x)
+            "Subhorneado"
 
-    # Se utiliza Dropout para reducir sobreajuste.
-    x = tf.keras.layers.Dropout(0.30)(x)
+        ]
 
-    # Capa de salida para generar categoría final.
-    Salidas = tf.keras.layers.Dense(
-      len(self.Clases),
-      activation = "softmax"
-    )(x)
 
-    # Construcción del modelo final.
-    self.Modelo = tf.keras.Model(
-      Entradas,
-      Salidas
-    )
+        # El intérprete se inicia como None.
+        #
+        # El modelo se cargará cuando se ejecute
+        # a9_CargarModelo o la primera clasificación.
 
-    # Configuración del entrenamiento.
-    self.Modelo.compile(
-      optimizer = "adam",
-      loss = "sparse_categorical_crossentropy",
-      metrics = ["accuracy"]
-    )
+        self.Interpreter = None
 
-  def a4_EntrenarModelo(self):
 
-    # Entrenamiento del clasificador visual.
-    self.History = self.Modelo.fit(
-      self.TrainDataset,
-      validation_data = self.TestDataset,
-      epochs = 10
-    )
+        # Información de entrada del modelo.
 
-  def a5_EvaluarModelo(self):
+        self.Entrada = None
 
-    # Listas para almacenar valores reales
-    # y predicciones generadas.
-    y_real = []
 
-    y_pred = []
+        # Información de salida del modelo.
 
-    # Se recorren imágenes de prueba.
-    for Imagenes,Leyendas in self.TestDataset:
+        self.Salida = None
 
-      # Se generan predicciones.
-      Predicciones = self.Modelo.predict(
-        Imagenes,
-        verbose = 0
-      )
 
-      # Se almacenan clases reales.
-      y_real.extend(
-        Leyendas.numpy()
-      )
+    ############################################################################
+    ## Preparación de imagen
+    ############################################################################
+    ##;
 
-      # Se almacenan clases predichas.
-      y_pred.extend(
-        np.argmax(
-          Predicciones,
-          axis = 1
+
+    def a1_PrepararImagen(
+
+        self,
+
+        RutaImagen
+
+    ):
+
+
+        # Se comprueba que la imagen exista.
+
+        if not os.path.exists(
+
+            RutaImagen
+
+        ):
+
+            raise FileNotFoundError(
+
+                f"No se encontró la imagen: "
+                f"{RutaImagen}"
+
+            )
+
+
+        # Se abre la imagen con Pillow.
+
+        with Image.open(
+
+            RutaImagen
+
+        ) as ImagenOriginal:
+
+
+            # Se convierte a RGB para asegurar
+            # que tenga tres canales.
+
+            Imagen = ImagenOriginal.convert(
+
+                "RGB"
+
+            )
+
+
+            # Se ajusta al tamaño esperado
+            # por el modelo.
+
+            Imagen = Imagen.resize(
+
+                (
+
+                    224,
+
+                    224
+
+                )
+
+            )
+
+
+            # Se convierte a arreglo NumPy.
+
+            Imagen = np.asarray(
+
+                Imagen,
+
+                dtype = np.float32
+
+            )
+
+
+        ########################################################################
+        ## Preprocesamiento ResNet50
+        ########################################################################
+        ##;
+
+        # El modelo fue entrenado utilizando:
+        #
+        # tensorflow.keras.applications.resnet50.preprocess_input
+        #
+        # Ese preprocesamiento:
+        #
+        # 1. Cambia RGB a BGR.
+        # 2. Resta la media de ImageNet.
+        #
+        # Se reproduce aquí usando únicamente NumPy.
+
+        Imagen = Imagen[
+
+            ...,
+
+            ::-1
+
+        ]
+
+
+        Imagen[
+
+            ...,
+
+            0
+
+        ] -= 103.939
+
+
+        Imagen[
+
+            ...,
+
+            1
+
+        ] -= 116.779
+
+
+        Imagen[
+
+            ...,
+
+            2
+
+        ] -= 123.680
+
+
+        # Se agrega una dimensión para obtener:
+        #
+        # (1,224,224,3)
+
+        Imagen = np.expand_dims(
+
+            Imagen,
+
+            axis = 0
+
         )
-      )
 
-    print("*******************************************************")
-    print("Accuracy")
-    print("*******************************************************")
 
-    # Cálculo de exactitud del modelo.
-    Accuracy = accuracy_score(
-      y_real,
-      y_pred
-    )
+        # Se asegura que el tipo sea float32.
 
-    print(Accuracy)
+        Imagen = Imagen.astype(
 
-    print("*******************************************************")
-    print("Reporte de clasificación")
-    print("*******************************************************")
+            np.float32
 
-    # Se muestran métricas de clasificación
-    # para cada categoría.
-    print(
-      classification_report(
-        y_real,
-        y_pred,
-        target_names = self.Clases
-      )
-    )
+        )
 
-    print("*******************************************************")
-    print("Matriz de confusión")
-    print("*******************************************************")
 
-    # Se muestran aciertos y errores de clasificación.
-    print(
-      confusion_matrix(
-        y_real,
-        y_pred
-      )
-    )
+        return Imagen
 
-  def a6_EntrenarClasificadorVisual(self):
 
-    # Ejecución completa del flujo de entrenamiento.
-    self.a1_CargarDataset()
-    self.a2_PrepararImagenes()
-    self.a3_CrearModelo()
-    self.a4_EntrenarModelo()
-    self.a8_GuardarModelo()
-    self.a9_CargarModelo()
+    ############################################################################
+    ## Clasificación de imagen
+    ############################################################################
+    ##;
 
-  def a7_ClasificarImagen(self,RutaImagen):
 
-    # Se carga la imagen que desea analizar el usuario.
-    Imagen = tf.keras.utils.load_img(
-      RutaImagen,
-      target_size = (224,224)
-    )
+    def a7_ClasificarImagen(
 
-    # Conversión de imagen a arreglo numérico.
-    Imagen = tf.keras.utils.img_to_array(
-      Imagen
-    )
+        self,
 
-    # Preparación de la imagen para ResNet50.
-    Imagen = preprocess_input(
-      Imagen
-    )
+        RutaImagen
 
-    # Se agrega una dimensión adicional para
-    # permitir la clasificación.
-    Imagen = np.expand_dims(
-      Imagen,
-      axis = 0
-    )
+    ):
 
-    # Se obtiene la predicción del modelo.
-    Prediccion = self.Modelo.predict(
-      Imagen,
-      verbose = 0
-    )
 
-    # Se identifica la posición de la clase
-    # con mayor probabilidad.
-    IndiceClase = np.argmax(
-      Prediccion
-    )
+        # El modelo se carga solamente cuando
+        # se necesita realizar una clasificación.
 
-    # Obtención del nombre de la clase detectada.
-    ClaseDetectada = self.Clases[
-      IndiceClase
-    ]
+        if self.Interpreter is None:
 
-    return ClaseDetectada
+            self.a9_CargarModelo()
 
-  def a8_GuardarModelo(self):
 
-    # Guarda el modelo visual entrenado para
-    # reutilizarlo posteriormente sin necesidad
-    # de volver a entrenar.
+        # Se prepara la imagen.
 
-    self.Modelo.save(
-      "modelo_visual.keras"
-    )
+        Imagen = self.a1_PrepararImagen(
 
-    print(
-      "Modelo visual guardado en: modelo_visual.keras"
-    )
+            RutaImagen
 
-  def a9_CargarModelo(self):
+        )
 
-    # Carga un modelo previamente entrenado
-    # desde el archivo almacenado en disco.
 
-    self.Modelo = tf.keras.models.load_model(
-      "modelo_visual.keras"
-    )
+        # Se coloca la imagen en el tensor
+        # de entrada del modelo.
 
-    print(
-      "Modelo visual cargado desde: modelo_visual.keras"
-    )
+        self.Interpreter.set_tensor(
+
+            self.Entrada["index"],
+
+            Imagen
+
+        )
+
+
+        # Se ejecuta la inferencia.
+
+        self.Interpreter.invoke()
+
+
+        # Se obtiene el tensor de salida.
+
+        Prediccion = (
+
+            self.Interpreter.get_tensor(
+
+                self.Salida["index"]
+
+            )
+
+        )
+
+
+        # Se identifica la posición con
+        # la mayor probabilidad.
+
+        IndiceClase = int(
+
+            np.argmax(
+
+                Prediccion[0]
+
+            )
+
+        )
+
+
+        # Se obtiene el nombre de la clase.
+
+        ClaseDetectada = (
+
+            self.Clases[
+
+                IndiceClase
+
+            ]
+
+        )
+
+
+        return ClaseDetectada
+
+
+    ############################################################################
+    ## Clasificación con detalles
+    ############################################################################
+    ##;
+
+
+    def a8_ClasificarImagenConDetalles(
+
+        self,
+
+        RutaImagen
+
+    ):
+
+
+        # El modelo se carga solamente cuando
+        # sea necesario.
+
+        if self.Interpreter is None:
+
+            self.a9_CargarModelo()
+
+
+        # Se prepara la imagen.
+
+        Imagen = self.a1_PrepararImagen(
+
+            RutaImagen
+
+        )
+
+
+        # Se coloca la imagen en la entrada.
+
+        self.Interpreter.set_tensor(
+
+            self.Entrada["index"],
+
+            Imagen
+
+        )
+
+
+        # Se ejecuta la inferencia.
+
+        self.Interpreter.invoke()
+
+
+        # Se obtiene la predicción completa.
+
+        Prediccion = (
+
+            self.Interpreter.get_tensor(
+
+                self.Salida["index"]
+
+            )[0]
+
+        )
+
+
+        # Se identifica la clase con
+        # mayor probabilidad.
+
+        IndiceClase = int(
+
+            np.argmax(
+
+                Prediccion
+
+            )
+
+        )
+
+
+        ClaseDetectada = (
+
+            self.Clases[
+
+                IndiceClase
+
+            ]
+
+        )
+
+
+        Confianza = float(
+
+            Prediccion[
+
+                IndiceClase
+
+            ]
+
+        )
+
+
+        # Se crea un diccionario con todas
+        # las probabilidades.
+
+        Probabilidades = {}
+
+
+        for Indice, Clase in enumerate(
+
+            self.Clases
+
+        ):
+
+            Probabilidades[
+
+                Clase
+
+            ] = float(
+
+                Prediccion[
+
+                    Indice
+
+                ]
+
+            )
+
+
+        return {
+
+            "clase":
+            ClaseDetectada,
+
+            "confianza":
+            Confianza,
+
+            "probabilidades":
+            Probabilidades
+
+        }
+
+
+    ############################################################################
+    ## Carga del modelo TensorFlow Lite
+    ############################################################################
+    ##;
+
+
+    def a9_CargarModelo(
+
+        self
+
+    ):
+
+
+        # Se verifica que el modelo exista.
+
+        if not os.path.exists(
+
+            self.RutaModelo
+
+        ):
+
+            raise FileNotFoundError(
+
+                f"No se encontró el modelo visual: "
+                f"{self.RutaModelo}"
+
+            )
+
+
+        # Se crea el intérprete LiteRT.
+
+        self.Interpreter = Interpreter(
+
+            model_path = self.RutaModelo,
+
+            num_threads = 1
+
+        )
+
+
+        # Se reserva memoria para los tensores.
+
+        self.Interpreter.allocate_tensors()
+
+
+        # Se obtiene la información
+        # del tensor de entrada.
+
+        self.Entrada = (
+
+            self.Interpreter
+
+            .get_input_details()[0]
+
+        )
+
+
+        # Se obtiene la información
+        # del tensor de salida.
+
+        self.Salida = (
+
+            self.Interpreter
+
+            .get_output_details()[0]
+
+        )
+
+
+        # Se validan las dimensiones
+        # esperadas por el modelo.
+
+        FormaEntrada = tuple(
+
+            self.Entrada["shape"]
+
+        )
+
+
+        FormaSalida = tuple(
+
+            self.Salida["shape"]
+
+        )
+
+
+        if FormaEntrada != (
+
+            1,
+
+            224,
+
+            224,
+
+            3
+
+        ):
+
+            raise ValueError(
+
+                f"Forma de entrada inesperada: "
+                f"{FormaEntrada}"
+
+            )
+
+
+        if FormaSalida != (
+
+            1,
+
+            4
+
+        ):
+
+            raise ValueError(
+
+                f"Forma de salida inesperada: "
+                f"{FormaSalida}"
+
+            )
+
+
+        print(
+
+            "Modelo visual cargado desde: "
+            "modelo_visual.tflite"
+
+        )
+
+
+        print(
+
+            "Runtime visual:",
+
+            RUNTIME_VISUAL
+
+        )
