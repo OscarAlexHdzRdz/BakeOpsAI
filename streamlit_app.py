@@ -1,13 +1,11 @@
+
 # Nombre: Oscar Alejandro Hernández Rodríguez
 # Matrícula: 07304488
 
 # Proyecto Final - BakeOps AI
 
 # Fecha: XX-XX-2026
-#
-# IMPORTS
-import streamlit as st
-import requests
+
 ################################################################################
 ## Aplicación Web Streamlit
 ################################################################################
@@ -37,10 +35,14 @@ import requests
 # La interfaz se comunica con la API REST mediante solicitudes HTTP.
 
 
+################################################################################
+## Importación de librerías
+################################################################################
+##;
+
 import streamlit as st
 import requests
-from PIL import Image
-import tempfile
+
 
 ################################################################################
 ## Configuración general
@@ -57,38 +59,52 @@ st.set_page_config(
 
 )
 
+
 ################################################################################
 ## Variables de conexión
 ################################################################################
 ##;
 
+# URL pública de la API REST Flask desplegada en Render.
+
 API_URL = "https://bakeopsai.onrender.com"
+
 
 ################################################################################
 ## Encabezado principal
 ################################################################################
 ##;
 
-st.title("🥖 BakeOps AI")
+st.title(
+    "🥖 BakeOps AI"
+)
 
 st.markdown(
-    "Sistema inteligente para soporte operativo y control de calidad en panificación."
+    "Sistema inteligente para soporte operativo y "
+    "control de calidad en panificación."
 )
+
 
 ################################################################################
 ## Sidebar
 ################################################################################
 ##;
 
-st.sidebar.title("Estado del sistema")
+st.sidebar.title(
+    "Estado del sistema"
+)
 
 try:
 
-    Respuesta = requests.get(
-        f"{API_URL}/health"
+    RespuestaHealth = requests.get(
+
+        f"{API_URL}/health",
+
+        timeout = 120
+
     )
 
-    if Respuesta.status_code == 200:
+    if RespuestaHealth.status_code == 200:
 
         st.sidebar.success(
             "API Flask conectada"
@@ -97,14 +113,31 @@ try:
     else:
 
         st.sidebar.error(
-            "API no disponible"
+            f"API no disponible. "
+            f"Código HTTP: {RespuestaHealth.status_code}"
         )
 
-except:
+        st.sidebar.code(
+            RespuestaHealth.text
+        )
+
+except requests.exceptions.Timeout:
+
+    st.sidebar.warning(
+        "La API está tardando en iniciar. "
+        "Espera unos segundos y recarga la página."
+    )
+
+except requests.exceptions.RequestException as Error:
 
     st.sidebar.error(
-        "No fue posible conectar con la API"
+        "No fue posible conectar con la API."
     )
+
+    st.sidebar.caption(
+        str(Error)
+    )
+
 
 ################################################################################
 ## Creación de pestañas
@@ -125,6 +158,7 @@ TabChatbot, TabVision, TabAgente = st.tabs(
 
 )
 
+
 ################################################################################
 ## PESTAÑA 1 - CHATBOT NLP
 ################################################################################
@@ -143,39 +177,157 @@ with TabChatbot:
     )
 
     if st.button(
+
         "Consultar",
-        key="chatbot"
+
+        key = "chatbot"
+
     ):
 
-        try:
+        if not Consulta.strip():
 
-            Respuesta = requests.post(
-
-                f"{API_URL}/chat",
-
-                json = {
-
-                    "consulta": Consulta
-
-                }
-
+            st.warning(
+                "Escribe una consulta antes de continuar."
             )
 
-            Resultado = Respuesta.json()
+        else:
 
-            st.success(
+            try:
 
-                Resultado["respuesta"]
+                with st.spinner(
+                    "Procesando consulta..."
+                ):
 
-            )
+                    Respuesta = requests.post(
 
-        except:
+                        f"{API_URL}/chat",
 
-            st.error(
+                        json = {
 
-                "No fue posible procesar la consulta."
+                            "consulta": Consulta.strip()
 
-            )
+                        },
+
+                        timeout = 120
+
+                    )
+
+
+                if Respuesta.status_code == 200:
+
+                    Resultado = Respuesta.json()
+
+                    st.success(
+
+                        Resultado.get(
+
+                            "respuesta",
+
+                            "La API no devolvió una respuesta."
+
+                        )
+
+                    )
+
+                    with st.expander(
+                        "Detalles de la respuesta"
+                    ):
+
+                        st.json(
+                            Resultado
+                        )
+
+
+                else:
+
+                    st.error(
+
+                        f"Error HTTP "
+                        f"{Respuesta.status_code}"
+
+                    )
+
+                    try:
+
+                        ErrorAPI = Respuesta.json()
+
+                        st.error(
+
+                            ErrorAPI.get(
+
+                                "mensaje",
+
+                                "La API no proporcionó "
+                                "información sobre el error."
+
+                            )
+
+                        )
+
+                        st.json(
+                            ErrorAPI
+                        )
+
+                    except ValueError:
+
+                        st.code(
+                            Respuesta.text
+                        )
+
+
+            except requests.exceptions.Timeout:
+
+                st.error(
+                    "La API tardó demasiado en responder."
+                )
+
+
+            except requests.exceptions.ConnectionError as Error:
+
+                st.error(
+                    "No fue posible establecer conexión "
+                    "con la API Flask."
+                )
+
+                st.exception(
+                    Error
+                )
+
+
+            except requests.exceptions.RequestException as Error:
+
+                st.error(
+                    "Ocurrió un error durante "
+                    "la solicitud HTTP."
+                )
+
+                st.exception(
+                    Error
+                )
+
+
+            except ValueError as Error:
+
+                st.error(
+                    "La respuesta de la API no tiene "
+                    "un formato JSON válido."
+                )
+
+                st.exception(
+                    Error
+                )
+
+
+            except Exception as Error:
+
+                st.error(
+                    "Se produjo un error inesperado."
+                )
+
+                st.exception(
+                    Error
+                )
+
 
 ################################################################################
 ## PESTAÑA 2 - VISIÓN POR COMPUTADORA
@@ -204,12 +356,17 @@ with TabVision:
 
     )
 
+
     if Imagen is not None:
 
         st.image(
+
             Imagen,
+
             width = 350
+
         )
+
 
         if st.button(
             "Analizar imagen"
@@ -217,40 +374,141 @@ with TabVision:
 
             try:
 
-                Temp = tempfile.NamedTemporaryFile(
-                    delete = False,
-                    suffix = ".jpg"
-                )
+                with st.spinner(
+                    "Analizando imagen..."
+                ):
 
-                Temp.write(
-                    Imagen.read()
-                )
+                    Archivos = {
 
-                Temp.close()
+                        "imagen": (
 
-                Respuesta = requests.post(
+                            Imagen.name,
 
-                    f"{API_URL}/vision",
+                            Imagen.getvalue(),
 
-                    json = {
+                            Imagen.type
 
-                        "imagen": Temp.name
+                        )
 
                     }
 
+
+                    Respuesta = requests.post(
+
+                        f"{API_URL}/vision",
+
+                        files = Archivos,
+
+                        timeout = 120
+
+                    )
+
+
+                if Respuesta.status_code == 200:
+
+                    Resultado = Respuesta.json()
+
+                    st.success(
+
+                        Resultado.get(
+
+                            "respuesta",
+
+                            "La imagen fue procesada."
+
+                        )
+
+                    )
+
+
+                    with st.expander(
+                        "Detalles de la clasificación"
+                    ):
+
+                        st.json(
+                            Resultado
+                        )
+
+
+                else:
+
+                    st.error(
+
+                        f"Error HTTP "
+                        f"{Respuesta.status_code}"
+
+                    )
+
+                    try:
+
+                        ErrorAPI = Respuesta.json()
+
+                        st.error(
+
+                            ErrorAPI.get(
+
+                                "mensaje",
+
+                                "La API no proporcionó "
+                                "información sobre el error."
+
+                            )
+
+                        )
+
+                        st.json(
+                            ErrorAPI
+                        )
+
+                    except ValueError:
+
+                        st.code(
+                            Respuesta.text
+                        )
+
+
+            except requests.exceptions.Timeout:
+
+                st.error(
+                    "La API tardó demasiado "
+                    "en analizar la imagen."
                 )
 
-                Resultado = Respuesta.json()
 
-                st.success(
-                    Resultado["respuesta"]
+            except requests.exceptions.ConnectionError as Error:
+
+                st.error(
+                    "No fue posible establecer conexión "
+                    "con la API Flask."
                 )
 
-            except:
+                st.exception(
+                    Error
+                )
+
+
+            except requests.exceptions.RequestException as Error:
+
+                st.error(
+                    "Ocurrió un error durante "
+                    "la solicitud HTTP."
+                )
+
+                st.exception(
+                    Error
+                )
+
+
+            except Exception as Error:
 
                 st.error(
                     "No fue posible clasificar la imagen."
                 )
+
+                st.exception(
+                    Error
+                )
+
 
 ################################################################################
 ## PESTAÑA 3 - AGENTE INTELIGENTE
@@ -268,6 +526,7 @@ with TabAgente:
         "Consulta para el agente"
 
     )
+
 
     ImagenAgente = st.file_uploader(
 
@@ -287,65 +546,190 @@ with TabAgente:
 
     )
 
+
     if st.button(
         "Ejecutar Agente"
     ):
 
-        try:
+        if (
 
-            RutaImagen = None
+            not ConsultaAgente.strip()
 
-            if ImagenAgente is not None:
+            and
 
-                Temp = tempfile.NamedTemporaryFile(
-                    delete = False,
-                    suffix = ".jpg"
-                )
+            ImagenAgente is None
 
-                Temp.write(
-                    ImagenAgente.read()
-                )
+        ):
 
-                Temp.close()
+            st.warning(
+                "Introduce una consulta, "
+                "una imagen o ambas."
+            )
 
-                RutaImagen = Temp.name
 
-            Respuesta = requests.post(
+        else:
 
-                f"{API_URL}/agent",
+            try:
 
-                json = {
+                Datos = {
 
-                    "consulta": ConsultaAgente,
-
-                    "imagen": RutaImagen
+                    "consulta":
+                    ConsultaAgente.strip()
 
                 }
 
-            )
 
-            Resultado = Respuesta.json()
+                Archivos = None
 
-            st.success(
 
-                Resultado["respuesta"]
+                if ImagenAgente is not None:
 
-            )
+                    Archivos = {
 
-        except:
+                        "imagen": (
 
-            st.error(
+                            ImagenAgente.name,
 
-                "No fue posible ejecutar el agente."
+                            ImagenAgente.getvalue(),
 
-            )
+                            ImagenAgente.type
+
+                        )
+
+                    }
+
+
+                with st.spinner(
+                    "Ejecutando agente inteligente..."
+                ):
+
+                    Respuesta = requests.post(
+
+                        f"{API_URL}/agent",
+
+                        data = Datos,
+
+                        files = Archivos,
+
+                        timeout = 120
+
+                    )
+
+
+                if Respuesta.status_code == 200:
+
+                    Resultado = Respuesta.json()
+
+                    st.success(
+
+                        Resultado.get(
+
+                            "respuesta",
+
+                            "Solicitud procesada."
+
+                        )
+
+                    )
+
+
+                    with st.expander(
+                        "Detalles del agente"
+                    ):
+
+                        st.json(
+                            Resultado
+                        )
+
+
+                else:
+
+                    st.error(
+
+                        f"Error HTTP "
+                        f"{Respuesta.status_code}"
+
+                    )
+
+                    try:
+
+                        ErrorAPI = Respuesta.json()
+
+                        st.error(
+
+                            ErrorAPI.get(
+
+                                "mensaje",
+
+                                "La API no proporcionó "
+                                "información sobre el error."
+
+                            )
+
+                        )
+
+                        st.json(
+                            ErrorAPI
+                        )
+
+                    except ValueError:
+
+                        st.code(
+                            Respuesta.text
+                        )
+
+
+            except requests.exceptions.Timeout:
+
+                st.error(
+                    "La API tardó demasiado "
+                    "en ejecutar el agente."
+                )
+
+
+            except requests.exceptions.ConnectionError as Error:
+
+                st.error(
+                    "No fue posible establecer conexión "
+                    "con la API Flask."
+                )
+
+                st.exception(
+                    Error
+                )
+
+
+            except requests.exceptions.RequestException as Error:
+
+                st.error(
+                    "Ocurrió un error durante "
+                    "la solicitud HTTP."
+                )
+
+                st.exception(
+                    Error
+                )
+
+
+            except Exception as Error:
+
+                st.error(
+                    "No fue posible ejecutar el agente."
+                )
+
+                st.exception(
+                    Error
+                )
+
 
 ################################################################################
 ## Pie de página
 ################################################################################
 ##;
 
-st.markdown("---")
+st.markdown(
+    "---"
+)
 
 st.caption(
     "BakeOps AI - Proyecto Final MBIA2602"
