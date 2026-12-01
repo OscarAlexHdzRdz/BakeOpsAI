@@ -1,4 +1,3 @@
-%%writefile flask_api.py
 
 # Nombre: Oscar Alejandro Hernández Rodríguez
 # Matrícula: 07304488
