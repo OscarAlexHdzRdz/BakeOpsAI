@@ -12,18 +12,17 @@
 ################################################################################
 ##;
 
+import joblib
+
 from flask import Flask
 from flask import request
 from flask import jsonify
 
-#from base_conocimiento import m_BaseConocimiento
-#from procesamiento import m_ProcesaConsulta
-#from analisis_consultas import m_AnalizarConsultas
-#from identificacion_entidades import m_IdentificarEntidades
-#from generacion_respuestas import m_GeneraRespuesta
-#from visual import m_Visual
-#from historial import m_Historial
-#from agente_inteligente import m_AgenteInteligente
+from base_conocimiento import m_BaseConocimiento
+from analisis_consultas import m_AnalizarConsultas
+from identificacion_entidades import m_IdentificarEntidades
+from generacion_respuestas import m_GeneraRespuesta
+from historial import m_Historial
 
 
 ################################################################################
@@ -38,10 +37,14 @@ from flask import jsonify
 #
 # - Consultar el estado del sistema.
 # - Enviar consultas textuales.
-# - Analizar imágenes.
-# - Utilizar el agente inteligente.
 #
-# La arquitectura sigue el modelo:
+# En esta etapa se habilita únicamente el chatbot NLP.
+#
+# Los componentes de visión por computadora permanecerán
+# desactivados temporalmente para evitar superar el límite
+# de memoria del servidor gratuito de Render.
+#
+# La arquitectura actual sigue el modelo:
 #
 # Streamlit
 #    │
@@ -49,14 +52,118 @@ from flask import jsonify
 # Flask API
 #    │
 #    ▼
-# Agente Inteligente
+# Clasificador de intenciones
 #    │
-# ┌──┴─────────┐
-# │            │
-# ▼            ▼
-# NLP       Visión
+#    ▼
+# Identificador de entidades
+#    │
+#    ▼
+# Generador de respuestas
 #
 # Cada endpoint devuelve resultados en formato JSON.
+
+
+################################################################################
+## Inicialización de componentes NLP
+################################################################################
+##;
+
+# Se crea la base de conocimientos.
+
+ObjetoBase = (
+
+    m_BaseConocimiento()
+
+)
+
+
+# Se obtiene el diccionario con la información
+# utilizada por BakeOps AI.
+
+BaseConocimientos = (
+
+    ObjetoBase.a3_ObtenerBase()
+
+)
+
+
+# Se crea el analizador de consultas.
+#
+# La lista de entrenamiento se envía vacía porque
+# el modelo ya fue entrenado previamente en Colab.
+
+Analizador = (
+
+    m_AnalizarConsultas(
+
+        BaseConocimientos,
+
+        []
+
+    )
+
+)
+
+
+# Se carga el modelo clasificador de intenciones.
+
+Analizador.Modelo = (
+
+    joblib.load(
+
+        "modelo_intenciones.pkl"
+
+    )
+
+)
+
+
+# Se carga el vectorizador TF-IDF.
+
+Analizador.Vectorizador = (
+
+    joblib.load(
+
+        "vectorizador.pkl"
+
+    )
+
+)
+
+
+# Se crea el identificador de entidades.
+
+Identificador = (
+
+    m_IdentificarEntidades(
+
+        BaseConocimientos
+
+    )
+
+)
+
+
+# Se crea el generador de respuestas.
+
+Generador = (
+
+    m_GeneraRespuesta(
+
+        BaseConocimientos
+
+    )
+
+)
+
+
+# Se crea el historial.
+
+Historial = (
+
+    m_Historial()
+
+)
 
 
 ################################################################################
@@ -64,7 +171,51 @@ from flask import jsonify
 ################################################################################
 ##;
 
-app = Flask(__name__)
+app = Flask(
+
+    __name__
+
+)
+
+
+################################################################################
+## Endpoint principal
+################################################################################
+##;
+
+# Este endpoint muestra información básica
+# sobre el estado actual de la API.
+
+@app.route(
+            "/",
+            methods = ["GET"]
+          )
+
+def a0_Inicio():
+
+    return jsonify(
+
+        {
+
+            "status": "ok",
+
+            "sistema": "BakeOps AI",
+
+            "mensaje":
+            "API REST en funcionamiento.",
+
+            "chatbot_nlp":
+            "disponible",
+
+            "vision":
+            "temporalmente desactivada",
+
+            "agente_multimodal":
+            "temporalmente desactivado"
+
+        }
+
+    ), 200
 
 
 ################################################################################
@@ -85,11 +236,17 @@ def a1_Health():
     return jsonify(
 
         {
+
             "status": "ok",
-            "sistema": "BakeOps AI"
+
+            "sistema": "BakeOps AI",
+
+            "chatbot_nlp":
+            "disponible"
+
         }
 
-    )
+    ), 200
 
 
 ################################################################################
@@ -97,8 +254,19 @@ def a1_Health():
 ################################################################################
 ##;
 
-# Recibe una consulta textual y utiliza el agente
-# inteligente para procesarla mediante NLP.
+# Recibe una consulta textual.
+#
+# La consulta se procesa temporalmente mediante:
+#
+# - Conversión a minúsculas.
+# - Eliminación de espacios adicionales.
+# - Separación por palabras.
+#
+# Después se utiliza:
+#
+# - El clasificador de intenciones.
+# - El identificador de entidades.
+# - El generador de respuestas.
 
 @app.route(
             "/chat",
@@ -109,54 +277,188 @@ def a2_Chat():
 
     try:
 
-        Datos = request.get_json()
+        Datos = request.get_json(
+
+            silent = True
+
+        ) or {}
+
 
         Consulta = Datos.get(
-                              "consulta",
-                              ""
-                             )
 
-        Resultado = (
+            "consulta",
 
-            Agente.a3_ProcesarSolicitud(
+            ""
 
-                Consulta = Consulta
+        )
+
+
+        # Se valida que la consulta sea texto.
+
+        if not isinstance(
+
+            Consulta,
+
+            str
+
+        ):
+
+            return jsonify(
+
+                {
+
+                    "status": "error",
+
+                    "mensaje":
+                    "El campo 'consulta' debe contener texto."
+
+                }
+
+            ), 400
+
+
+        # Se eliminan espacios al inicio y al final.
+
+        Consulta = Consulta.strip()
+
+
+        # Se valida que la consulta no esté vacía.
+
+        if not Consulta:
+
+            return jsonify(
+
+                {
+
+                    "status": "error",
+
+                    "mensaje":
+                    "Escribe una consulta antes de continuar."
+
+                }
+
+            ), 400
+
+
+        # Procesamiento textual básico.
+        #
+        # En esta etapa no se utiliza NLTK ni spaCy
+        # para reducir el consumo de memoria.
+
+        ConsultaProcesada = (
+
+            Consulta
+
+            .lower()
+
+            .split()
+
+        )
+
+
+        # Se identifica la intención.
+
+        Intencion = (
+
+            Analizador.a8_AnalizarConsulta(
+
+                ConsultaProcesada
 
             )
 
         )
 
+
+        # Se identifican las entidades.
+
+        Entidades = (
+
+            Identificador.a1_IdentificarEntidades(
+
+                ConsultaProcesada
+
+            )
+
+        )
+
+
+        # Se genera la respuesta.
+
+        RespuestaGenerada = (
+
+            Generador.a1_GenerarRespuesta(
+
+                Intencion,
+
+                Entidades
+
+            )
+
+        )
+
+
+        # Se construye el resultado final.
+
+        Resultado = {
+
+            "status": "ok",
+
+            "tipo": "texto",
+
+            "consulta": Consulta,
+
+            "intencion": Intencion,
+
+            "entidades": Entidades,
+
+            "respuesta": RespuestaGenerada
+
+        }
+
+
+        # Se almacena la consulta en el historial.
+
         Historial.a1_GuardarHistorial(
 
             Consulta = Consulta,
 
-            Intencion = Resultado.get(
-                                        "intencion"
-                                      ),
+            Intencion = Intencion,
 
-            Entidades = Resultado.get(
-                                        "entidades",
-                                        {}
-                                      ),
+            Entidades = Entidades,
 
-            Respuesta = Resultado.get(
-                                        "respuesta"
-                                     )
+            Respuesta = RespuestaGenerada
 
         )
+
 
         return jsonify(
+
             Resultado
-        )
+
+        ), 200
 
 
     except Exception as Error:
 
+        app.logger.exception(
+
+            "Error al procesar el endpoint /chat."
+
+        )
+
+
         return jsonify(
 
             {
+
                 "status": "error",
-                "mensaje": str(Error)
+
+                "tipo_error":
+                type(Error).__name__,
+
+                "mensaje":
+                str(Error)
+
             }
 
         ), 500
@@ -167,8 +469,9 @@ def a2_Chat():
 ################################################################################
 ##;
 
-# Recibe la ruta de una imagen para realizar
-# clasificación visual.
+# El componente visual se encuentra desactivado
+# temporalmente para evitar superar la memoria
+# disponible en la instancia gratuita de Render.
 
 @app.route(
             "/vision",
@@ -177,60 +480,19 @@ def a2_Chat():
 
 def a3_Vision():
 
-    try:
+    return jsonify(
 
-        Datos = request.get_json()
+        {
 
-        RutaImagen = Datos.get(
-                                "imagen",
-                                ""
-                               )
+            "status": "no_disponible",
 
-        Resultado = (
+            "mensaje":
+            "El clasificador visual está temporalmente "
+            "desactivado. El chatbot NLP continúa disponible."
 
-            Agente.a3_ProcesarSolicitud(
+        }
 
-                RutaImagen = RutaImagen
-
-            )
-
-        )
-
-        Historial.a1_GuardarHistorial(
-
-            Consulta = None,
-
-            Intencion = None,
-
-            Entidades = {},
-
-            Respuesta = Resultado.get(
-                                        "respuesta"
-                                      ),
-
-            Imagen = RutaImagen,
-
-            ResultadoVisual = Resultado.get(
-                                            "resultado_visual"
-                                           )
-
-        )
-
-        return jsonify(
-            Resultado
-        )
-
-
-    except Exception as Error:
-
-        return jsonify(
-
-            {
-                "status": "error",
-                "mensaje": str(Error)
-            }
-
-        ), 500
+    ), 503
 
 
 ################################################################################
@@ -238,8 +500,10 @@ def a3_Vision():
 ################################################################################
 ##;
 
-# Este endpoint integra texto e imagen.
-# El agente decide qué herramientas utilizar.
+# El agente multimodal se encuentra desactivado
+# temporalmente.
+#
+# El chatbot textual está disponible mediante /chat.
 
 @app.route(
             "/agent",
@@ -248,72 +512,19 @@ def a3_Vision():
 
 def a4_Agente():
 
-    try:
+    return jsonify(
 
-        Datos = request.get_json()
+        {
 
-        Consulta = Datos.get(
-                              "consulta",
-                              None
-                             )
+            "status": "no_disponible",
 
-        RutaImagen = Datos.get(
-                                "imagen",
-                                None
-                               )
+            "mensaje":
+            "El agente con imágenes está temporalmente "
+            "desactivado. Utiliza el chatbot NLP."
 
-        Resultado = (
+        }
 
-            Agente.a3_ProcesarSolicitud(
-
-                Consulta = Consulta,
-
-                RutaImagen = RutaImagen
-
-            )
-
-        )
-
-        Historial.a1_GuardarHistorial(
-
-            Consulta = Consulta,
-
-            Intencion = Resultado.get(
-                                        "intencion"
-                                      ),
-
-            Entidades = Resultado.get(
-                                        "entidades",
-                                        {}
-                                      ),
-
-            Respuesta = Resultado.get(
-                                        "respuesta"
-                                      ),
-
-            Imagen = RutaImagen,
-
-            ResultadoVisual = Resultado.get(
-                                              "resultado_visual"
-                                            )
-
-        )
-
-        return jsonify(
-            Resultado
-        )
-
-
-    except Exception as Error:
-
-        return jsonify(
-
-            {
-                "status": "error",
-                "mensaje": str(Error)
-            }
-
-        ), 500
+    ), 503
 
 
 ################################################################################
@@ -322,6 +533,13 @@ def a4_Agente():
 ##;
 
 # Esta sección permite ejecutar la API localmente.
+#
+# En Render se utiliza Gunicorn mediante el comando:
+#
+# gunicorn --bind 0.0.0.0:$PORT
+#          --workers 1
+#          --timeout 120
+#          flask_api:app
 
 if __name__ == "__main__":
 
@@ -331,6 +549,6 @@ if __name__ == "__main__":
 
         port = 5000,
 
-        debug = True
+        debug = False
 
     )
