@@ -1,0 +1,10 @@
+flask
+streamlit
+tensorflow
+numpy
+scikit-learn
+joblib
+spacy
+nltk
+pillow
+requests
