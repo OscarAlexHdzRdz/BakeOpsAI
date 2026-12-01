@@ -16,13 +16,13 @@ from flask import Flask
 from flask import request
 from flask import jsonify
 
-from base_conocimiento import m_BaseConocimiento
-from procesamiento import m_ProcesaConsulta
-from analisis_consultas import m_AnalizarConsultas
-from identificacion_entidades import m_IdentificarEntidades
-from generacion_respuestas import m_GeneraRespuesta
+#from base_conocimiento import m_BaseConocimiento
+#from procesamiento import m_ProcesaConsulta
+#from analisis_consultas import m_AnalizarConsultas
+#from identificacion_entidades import m_IdentificarEntidades
+#from generacion_respuestas import m_GeneraRespuesta
 #from visual import m_Visual
-from historial import m_Historial
+#from historial import m_Historial
 #from agente_inteligente import m_AgenteInteligente
 
 
