@@ -4,6 +4,9 @@
 # Avance de proyecto 2 - BakeOps AI
 
 # Fecha: 11-11-2026
+#
+# IMPORTS
+from datetime import datetime
 
 ################################################################################
 ## Módulo de historial

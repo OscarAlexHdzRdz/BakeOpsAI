@@ -5,6 +5,18 @@
 
 # Fecha: 11-11-2026
 
+#
+# IMPORTS
+import numpy as np
+import tensorflow as tf
+
+from sklearn.metrics import accuracy_score
+from sklearn.metrics import classification_report
+from sklearn.metrics import confusion_matrix
+
+from tensorflow.keras.applications import ResNet50
+from tensorflow.keras.applications.resnet50 import preprocess_input
+
 ################################################################################
 ## Módulo visual
 ################################################################################

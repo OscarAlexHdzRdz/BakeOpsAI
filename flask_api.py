@@ -5,6 +5,30 @@
 
 # Fecha: XX-XX-2026
 
+#
+# IMPORTS
+import os
+import tempfile
+from pathlib import Path
+
+import joblib
+import tensorflow as tf
+
+from flask import Flask
+from flask import request
+from flask import jsonify
+
+from werkzeug.utils import secure_filename
+
+from base_conocimiento import m_BaseConocimiento
+from procesamiento import m_ProcesaConsulta
+from analisis_consultas import m_AnalizarConsultas
+from identificacion_entidades import m_IdentificarEntidades
+from generacion_respuestas import m_GeneraRespuesta
+from visual import m_Visual
+from historial import m_Historial
+from agente_inteligente import m_AgenteInteligente
+
 ################################################################################
 ## API REST Flask
 ################################################################################

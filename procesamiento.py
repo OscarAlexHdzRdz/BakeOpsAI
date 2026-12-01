@@ -5,6 +5,13 @@
 
 # Fecha: 10-11-2026
 
+#
+# IMPORTS
+import spacy
+
+from nltk.corpus import stopwords
+from nltk.tokenize import word_tokenize
+
 ################################################################################
 ## Módulo de procesamiento de consultas
 ################################################################################

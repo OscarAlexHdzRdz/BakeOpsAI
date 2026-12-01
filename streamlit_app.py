@@ -4,7 +4,10 @@
 # Proyecto Final - BakeOps AI
 
 # Fecha: XX-XX-2026
-
+#
+# IMPORTS
+import streamlit as st
+import requests
 ################################################################################
 ## Aplicación Web Streamlit
 ################################################################################
