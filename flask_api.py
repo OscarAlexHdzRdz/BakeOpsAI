@@ -6,13 +6,11 @@
 
 # Fecha: XX-XX-2026
 
+
 ################################################################################
 ## IMPORTS
 ################################################################################
 ##;
-
-import joblib
-import tensorflow as tf
 
 from flask import Flask
 from flask import request
@@ -23,9 +21,9 @@ from procesamiento import m_ProcesaConsulta
 from analisis_consultas import m_AnalizarConsultas
 from identificacion_entidades import m_IdentificarEntidades
 from generacion_respuestas import m_GeneraRespuesta
-from visual import m_Visual
+#from visual import m_Visual
 from historial import m_Historial
-from agente_inteligente import m_AgenteInteligente
+#from agente_inteligente import m_AgenteInteligente
 
 
 ################################################################################
@@ -43,7 +41,7 @@ from agente_inteligente import m_AgenteInteligente
 # - Analizar imágenes.
 # - Utilizar el agente inteligente.
 #
-# Arquitectura:
+# La arquitectura sigue el modelo:
 #
 # Streamlit
 #    │
@@ -59,141 +57,6 @@ from agente_inteligente import m_AgenteInteligente
 # NLP       Visión
 #
 # Cada endpoint devuelve resultados en formato JSON.
-
-
-################################################################################
-## Inicialización de los componentes
-################################################################################
-##;
-
-# Base de conocimientos
-
-ObjetoBase = (
-    m_BaseConocimiento()
-)
-
-BaseConocimientos = (
-    ObjetoBase.a3_ObtenerBase()
-)
-
-
-# Procesador de consultas
-
-Procesador = (
-    m_ProcesaConsulta()
-)
-
-
-# Analizador de consultas
-
-Analizador = (
-    m_AnalizarConsultas(
-        BaseConocimientos,
-        []
-    )
-)
-
-
-# Se carga el modelo de intenciones
-# previamente entrenado.
-
-Analizador.Modelo = (
-    joblib.load(
-        "modelo_intenciones.pkl"
-    )
-)
-
-
-# Se carga el vectorizador TF-IDF
-# previamente entrenado.
-
-Analizador.Vectorizador = (
-    joblib.load(
-        "vectorizador.pkl"
-    )
-)
-
-
-# Identificador de entidades
-
-Identificador = (
-    m_IdentificarEntidades(
-        BaseConocimientos
-    )
-)
-
-
-# Generador de respuestas
-
-Generador = (
-    m_GeneraRespuesta(
-        BaseConocimientos
-    )
-)
-
-
-# Módulo visual
-
-ModuloVisual = (
-    m_Visual(
-        None
-    )
-)
-
-
-# Se carga el modelo visual
-# previamente entrenado.
-
-ModuloVisual.Modelo = (
-    tf.keras.models.load_model(
-        "modelo_visual.keras"
-    )
-)
-
-
-# Clases utilizadas por el clasificador visual.
-#
-# IMPORTANTE:
-# El orden debe coincidir con el orden
-# utilizado durante el entrenamiento.
-
-ModuloVisual.Clases = [
-
-    "Deforme",
-
-    "Normal",
-
-    "Sobrehorneado",
-
-    "Subhorneado"
-
-]
-
-
-# Historial
-
-Historial = (
-    m_Historial()
-)
-
-
-# Agente inteligente
-
-Agente = (
-    m_AgenteInteligente(
-
-        Procesador,
-
-        Analizador,
-
-        Identificador,
-
-        Generador,
-
-        ModuloVisual
-
-    )
-)
 
 
 ################################################################################
@@ -263,7 +126,6 @@ def a2_Chat():
 
         )
 
-
         Historial.a1_GuardarHistorial(
 
             Consulta = Consulta,
@@ -282,7 +144,6 @@ def a2_Chat():
                                      )
 
         )
-
 
         return jsonify(
             Resultado
@@ -335,7 +196,6 @@ def a3_Vision():
 
         )
 
-
         Historial.a1_GuardarHistorial(
 
             Consulta = None,
@@ -355,7 +215,6 @@ def a3_Vision():
                                            )
 
         )
-
 
         return jsonify(
             Resultado
@@ -415,7 +274,6 @@ def a4_Agente():
 
         )
 
-
         Historial.a1_GuardarHistorial(
 
             Consulta = Consulta,
@@ -440,7 +298,6 @@ def a4_Agente():
                                             )
 
         )
-
 
         return jsonify(
             Resultado
@@ -474,6 +331,6 @@ if __name__ == "__main__":
 
         port = 5000,
 
-        debug = False
+        debug = True
 
     )
