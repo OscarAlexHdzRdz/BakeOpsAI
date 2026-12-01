@@ -1,8 +1,11 @@
 flask
+flask-cors
+gunicorn
 streamlit
 tensorflow
 numpy
 scikit-learn
+pandas
 joblib
 spacy
 nltk
