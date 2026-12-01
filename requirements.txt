@@ -1,5 +1,6 @@
 flask
 flask-cors
+Werkzeug
 gunicorn
 streamlit
 tensorflow
@@ -9,5 +10,6 @@ pandas
 joblib
 spacy
 nltk
+spacy
 pillow
 requests
